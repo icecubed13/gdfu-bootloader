@@ -1,0 +1,40 @@
+name: Experimental Tracker L1 915 MHz
+on:
+  push:
+    branches: [feature/wio-tracker-l1-gdfu]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with:
+          release: '12.3.Rel1'
+      - name: Install tools
+        run: pip3 install adafruit-nrfutil uritemplate requests intelhex setuptools
+      - name: Host tests
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          cc -Isrc/radio tests/test_gdfu_frame.c src/radio/gdfu_frame.c -o /tmp/gdfu-frame-test
+          /tmp/gdfu-frame-test
+          cc -Isrc/radio tests/test_gdfu_state.c src/radio/gdfu_state.c -o /tmp/gdfu-state-test
+          /tmp/gdfu-state-test
+      - name: Build experimental target
+        run: |
+          make BOARD=wio_tracker_l1 GFSK_DFU_TARGET=1 GDFU_PROFILE=3 all
+          make BOARD=wio_tracker_l1 GFSK_DFU_TARGET=1 GDFU_PROFILE=3 copy-artifact
+          ls -l _bin/wio_tracker_l1
+          sha256sum _bin/wio_tracker_l1/* > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: experimental-wio-tracker-l1-915
+          path: |
+            _bin/wio_tracker_l1/*
+            SHA256SUMS.txt
+          if-no-files-found: error
